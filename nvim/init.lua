@@ -59,26 +59,22 @@ require("fzf-lua").setup({ -- file search/grep: fzf-lua
     files = { follow = true },
     grep = { follow = true },
     fzf_opts = { ["--layout"] = "default" },
-    winopts = {
-        border = "none",
-        fullscreen = true,
-        preview = { hidden = true },
-    },
+    winopts = { border = "none", fullscreen = true, preview = { hidden = true } },
 })
 require("diffview").setup({ -- git diff view options: diffview
     use_icons = false,
-    file_panel = {
-        win_config = {
-            position = "bottom",
-            height = 15,
-        },
-    },
+    file_panel = { win_config = { position = "bottom", height = 15 } },
 })
 
 --------------
 -- AUTOCMDS --
 --------------
 local augroup = vim.api.nvim_create_augroup("UserCmds", { clear = true })
+vim.api.nvim_create_autocmd({ "BufLeave", "ExitPre" }, {
+    desc = "close modified scratch buffers without writing",
+    group = augroup,
+    command = [[if bufname('%') ==# '' | setlocal nomodified | endif]],
+})
 vim.api.nvim_create_autocmd("BufWritePre", {
     desc = "lsp format",
     group = augroup,
@@ -87,11 +83,6 @@ vim.api.nvim_create_autocmd("BufWritePre", {
             vim.lsp.buf.format({ bufnr = args.buf, timeout_ms = 1000 })
         end
     end,
-})
-vim.api.nvim_create_autocmd("TextYankPost", {
-    desc = "highlight on yank",
-    group = augroup,
-    callback = function() vim.hl.hl_op({ higroup = "Search", timeout = 100 }) end,
 })
 vim.api.nvim_create_autocmd("BufWritePre", {
     desc = "remove trailing whitespace/newlines",
@@ -104,15 +95,36 @@ vim.api.nvim_create_autocmd("FileType", {
     pattern = { "markdown", "tex" },
     command = [[setlocal spell wrap linebreak nolist]],
 })
-vim.api.nvim_create_autocmd({ "BufLeave", "ExitPre" }, {
-    desc = "close modified scratch buffers without writing",
+vim.api.nvim_create_autocmd("TextYankPost", {
+    desc = "highlight on yank",
     group = augroup,
-    command = [[if bufname('%') ==# '' | setlocal nomodified | endif]],
+    callback = function() vim.hl.hl_op({ higroup = "Search", timeout = 100 }) end,
 })
 
 ----------------------
 -- CUSTOM FUNCTIONS --
 ----------------------
+vim.api.nvim_create_user_command("CD", function()
+    require("fzf-lua").fzf_exec("echo " .. vim.fn.expand('%:h') .. " && fd -t d -H", {
+        actions = {
+            ["ctrl-f"] = function(_, opts) vim.cmd("cd " .. opts.query) end,
+            ["default"] = function(selected, opts)
+                vim.cmd("cd " .. ((#selected > 0) and selected[1] or opts.query))
+            end,
+        },
+    })
+end, { desc = "select directory to cd into" })
+vim.api.nvim_create_user_command("DiffBranch", function()
+    require("fzf-lua").git_branches({
+        cmd = "echo 'HEAD\nHEAD~1' && git branch --all --format='%(refname:short)'",
+        actions = {
+            ["ctrl-f"] = function(_, opts) vim.cmd("DiffviewOpen " .. opts.query) end,
+            ["default"] = function(selected, opts)
+                vim.cmd("DiffviewOpen " .. ((#selected > 0) and selected[1] or opts.query))
+            end,
+        },
+    })
+end, { desc = "select branch to diff changes on with fzf" })
 vim.api.nvim_create_user_command("DiffWindows", function()
     if #vim.api.nvim_list_wins() ~= 2 then
         vim.notify("must be exactly two windows to diff", vim.log.levels.ERROR)
@@ -125,27 +137,6 @@ vim.api.nvim_create_user_command("DiffWindows", function()
         end
     end
 end, { desc = "toggle diff view of two windows" })
-vim.api.nvim_create_user_command("DiffviewBranch", function()
-    require("fzf-lua").git_branches({
-        cmd = "echo 'HEAD\nHEAD~1' && git branch --all --format='%(refname:short)'",
-        actions = {
-            ["ctrl-f"] = function(_, opts) vim.cmd("DiffviewOpen " .. opts.query) end,
-            ["default"] = function(selected, opts)
-                vim.cmd("DiffviewOpen " .. ((#selected > 0) and selected[1] or opts.query))
-            end,
-        },
-    })
-end, { desc = "select branch to diff changes on with fzf" })
-vim.api.nvim_create_user_command("CD", function()
-    require("fzf-lua").fzf_exec("echo " .. vim.fn.expand('%:h') .. " && fd -t d -H", {
-        actions = {
-            ["ctrl-f"] = function(_, opts) vim.cmd("cd " .. opts.query) end,
-            ["default"] = function(selected, opts)
-                vim.cmd("cd " .. ((#selected > 0) and selected[1] or opts.query))
-            end,
-        },
-    })
-end, { desc = "select directory to cd into" })
 
 ---------
 -- LSP --
@@ -162,14 +153,15 @@ vim.lsp.enable(                                 -- enale servers configured in l
 -- KEYMAPS --
 -------------
 -- misc.
+vim.keymap.set("n", "-", "<Plug>(nvim-dir-up)", { desc = "open parent directory" })
+vim.keymap.set("n", "<c-s>", ":noautocmd w<cr>", { desc = "save without formatting" })
 vim.keymap.set("v", "H", "<gv", { desc = "move block left" })
 vim.keymap.set("v", "J", ":move '>+1<cr>gv=gv", { desc = "move block down" })
 vim.keymap.set("v", "K", ":move '<-2<cr>gv=gv", { desc = "move block up" })
 vim.keymap.set("v", "L", ">gv", { desc = "move block right" })
-vim.keymap.set("n", "<c-s>", ":noautocmd w<cr>", { desc = "save without formatting" })
 vim.keymap.set("n", "cd", ":CD<cr>", { desc = "cd into project root directory" })
 vim.keymap.set("n", "yd", ":let @+=expand('%:p:h')<cr>", { desc = "yank file directory" })
-vim.keymap.set("n", "yp", ":let @+=expand('%:p')<cr>", { desc = "yank file path" })
+vim.keymap.set("n", "yf", ":let @+=expand('%:p')<cr>", { desc = "yank file path" })
 vim.keymap.set("n", "<leader>/", "gcc", { desc = "toggle comment line", remap = true })
 vim.keymap.set("v", "<leader>/", "gcgv", { desc = "toggle comment selection", remap = true })
 vim.keymap.set("n", "<leader>b", ":.!xargs printf '\\%b'<cr>", { desc = "interpret backslash characters" })
@@ -201,7 +193,7 @@ vim.keymap.set("n", "[H", function() git.nav_hunk("first") end, { desc = "first 
 vim.keymap.set("n", "]H", function() git.nav_hunk("last") end, { desc = "last hunk" })
 vim.keymap.set("n", "<leader>gb", git.blame, { desc = "blame buffer" })
 vim.keymap.set("n", "<leader>gc", fzf.git_branches, { desc = "checkout branch" })
-vim.keymap.set("n", "<leader>gd", ":DiffviewBranch<cr>", { desc = "diff selected branch" })
+vim.keymap.set("n", "<leader>gd", ":DiffBranch<cr>", { desc = "diff selected branch" })
 vim.keymap.set({ "n", "v" }, "<leader>gr", git.reset_hunk, { desc = "reset hunk" })
 vim.keymap.set({ "n", "v" }, "<leader>gs", git.stage_hunk, { desc = "stage hunk" })
 vim.keymap.set("n", "<leader>gR", git.reset_buffer, { desc = "reset buffer" })
