@@ -142,7 +142,7 @@ end, { desc = "toggle diff view of two windows" })
 -- LSP --
 ---------
 vim.diagnostic.config({ severity_sort = true }) -- show error/warning diagnostices before info/hint
-vim.lsp.enable(                                 -- enale servers configured in lsp directory
+vim.lsp.enable(                                 -- enable servers configured in lsp directory
     vim.iter(vim.fs.dir(vim.fs.joinpath(vim.fn.stdpath("config"), "lsp")))
     :filter(function(name, type) return type == "file" and name:match("%.lua$") end)
     :map(function(name) return (name:gsub("%.lua$", "")) end)
@@ -153,7 +153,7 @@ vim.lsp.enable(                                 -- enale servers configured in l
 -- KEYMAPS --
 -------------
 -- misc.
-vim.keymap.set("n", "-", "<Plug>(nvim-dir-up)", { desc = "open parent directory" })
+vim.keymap.set("n", "-", ":Oil<cr>", { desc = "open parent directory" })
 vim.keymap.set("n", "<c-s>", ":noautocmd w<cr>", { desc = "save without formatting" })
 vim.keymap.set("v", "H", "<gv", { desc = "move block left" })
 vim.keymap.set("v", "J", ":move '>+1<cr>gv=gv", { desc = "move block down" })
